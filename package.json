@@ -1,0 +1,16 @@
+{
+  "name": "pre-buy-check-cloudflare",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Memecoin rug risk checker on Cloudflare Workers with D1, accounts, email codes, Stripe packs and free uses.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "migrate": "wrangler d1 migrations apply pre-buy-check --remote",
+    "deploy": "wrangler d1 migrations apply pre-buy-check --remote && wrangler deploy",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

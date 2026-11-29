@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pre-Buy Check</title>
+<meta name="description" content="Check a memecoin for rug risk, holder clusters and momentum before you buy.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233157F5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l7 3v5.5c0 4.2-2.9 7.7-7 9.5-4.1-1.8-7-5.3-7-9.5V6l7-3z'/%3E%3Cpath d='M8.8 12.2l2.2 2.2 4.3-4.6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <svg class="mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.2-2.9 7.7-7 9.5-4.1-1.8-7-5.3-7-9.5V6l7-3z"/><path d="M8.8 12.2l2.2 2.2 4.3-4.6"/></svg>
+    <h1>Pre-Buy Check</h1>
+    <div class="hdr-right" id="hdrRight"></div>
+  </header>
+
+  <main class="view" id="v-scan">
+    <section class="card" aria-label="Scan a token">
+      <div class="chains" role="radiogroup" aria-label="Chain">
+        <input type="radio" name="chain" id="c-sol" value="sol" checked><label for="c-sol"><span class="cm" aria-hidden="true">S</span>Solana</label>
+        <input type="radio" name="chain" id="c-base" value="base"><label for="c-base"><span class="cm" aria-hidden="true">B</span>Base</label>
+        <input type="radio" name="chain" id="c-eth" value="eth"><label for="c-eth"><span class="cm" aria-hidden="true">E</span>Ethereum</label>
+        <input type="radio" name="chain" id="c-rh" value="rh"><label for="c-rh"><span class="cm" aria-hidden="true">R</span>Robinhood</label>
+      </div>
+      <div class="field">
+        <input id="addr" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Token address" placeholder="Token address">
+        <div class="err" id="err" role="alert"></div>
+      </div>
+      <button class="btn" id="scan" type="button">Scan token</button>
+      <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+    </section>
+
+    <section class="card" id="rug" aria-label="Rug risk score" hidden></section>
+    <section class="card" id="map" aria-label="Holder bubble map" hidden></section>
+    <section class="card" id="mom" aria-label="Momentum score" hidden></section>
+
+    <div class="foot">
+      <button class="ghost" id="copy" type="button" hidden>Copy summary</button>
+      <p>Not financial advice. Automated estimate from public data, can be wrong.</p>
+    </div>
+  </main>
+
+  <main class="view" id="v-uses" hidden>
+    <button class="back" id="back" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Back
+    </button>
+    <h2 class="pagetitle">Get more uses</h2>
+    <div class="card" id="balance"></div>
+    <ul class="plans" id="plans"></ul>
+  </main>
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" id="sheet"></div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="/app.js" defer></script>
+</body>
+</html>

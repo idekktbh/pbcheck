@@ -1,0 +1,51 @@
+# Pre-Buy Check on Cloudflare Workers.
+# Secrets (never put these here): run
+#   npx wrangler secret put SERVER_SECRET
+#   npx wrangler secret put RESEND_API_KEY
+#   npx wrangler secret put STRIPE_WEBHOOK_SECRET
+
+name = "pre-buy-check"
+main = "src/worker.js"
+compatibility_date = "2025-09-01"
+
+# The website files in public/ are served by Cloudflare directly.
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# The database. Run `npx wrangler d1 create pre-buy-check`, then paste the id it prints here.
+[[d1_databases]]
+binding = "DB"
+database_name = "pre-buy-check"
+database_id = "PASTE_YOUR_D1_DATABASE_ID_HERE"
+migrations_dir = "migrations"
+
+[vars]
+# Your public address. Use the https address, or your custom domain once you add one.
+BASE_URL = "https://pre-buy-check.YOUR-SUBDOMAIN.workers.dev"
+MAIL_FROM = "Pre-Buy Check <no-reply@yourdomain.com>"
+
+SIGNUP_BONUS_USES = "5"
+FREE_USES = "5"
+FREE_COOLDOWN_HOURS = "24"
+FREE_MIN_SECONDS = "20"
+# LootLabs destination must be https://YOUR-DOMAIN/claim
+LOOTLABS_URL = ""
+
+# Stripe Payment Links, one per pack, in GBP. Paste the URLs and plink_ ids once created.
+STRIPE_LINK_1 = ""
+STRIPE_LINK_15 = ""
+STRIPE_LINK_40 = ""
+STRIPE_LINK_100 = ""
+STRIPE_PLINK_1 = ""
+STRIPE_PLINK_15 = ""
+STRIPE_PLINK_40 = ""
+STRIPE_PLINK_100 = ""
+
+# Password hashing cost. Raising it makes sign-in slower but safer. Existing passwords keep working.
+PBKDF2_ITERATIONS = "100000"
+
+SOLANA_RPC_URL = "https://api.mainnet-beta.solana.com"
+ETH_RPC_URL = "https://ethereum-rpc.publicnode.com"
+BASE_RPC_URL = "https://mainnet.base.org"
+ROBINHOOD_RPC_URL = "https://rpc.mainnet.chain.robinhood.com"
