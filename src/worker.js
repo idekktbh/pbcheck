@@ -77,7 +77,6 @@ async function api(request, ctx) {
   if (request.method === "GET" && p === "/api/config") {
     return json(200, {
       chains: Object.values(CHAINS).map((c) => ({ id: c.id, name: c.name })),
-      packs: billing.publicPlans(cfg),
       freeUses: cfg.freeUses,
     });
   }
@@ -106,7 +105,6 @@ async function api(request, ctx) {
     case "/api/auth/login": return fromReply(await auth.login(ctx, body));
     case "/api/auth/logout": return fromReply(await auth.logout(ctx, request));
     case "/api/scan": return user ? scanRoute(ctx, user, body) : signedIn();
-    case "/api/checkout": return user ? fromReply(billing.checkout(cfg, user, body)) : signedIn();
     case "/api/free/start": return user ? fromReply(await billing.freeStart(ctx, user)) : signedIn();
   }
   return bad(404, "Not found.");
@@ -120,11 +118,6 @@ async function route(request, ctx) {
     const user = await auth.currentUser(ctx, request);
     const to = await billing.freeClaim(ctx, user);
     return new Response(null, { status: 302, headers: { Location: new URL(to, ctx.cfg.origin).toString(), "Cache-Control": "no-store" } });
-  }
-  if (request.method === "POST" && p === "/webhooks/stripe") {
-    // Read the raw text: the signature is computed over the exact bytes Stripe sent.
-    const raw = await request.text();
-    return fromReply(await billing.handleStripeWebhook(ctx, raw, request.headers.get("stripe-signature")));
   }
   if (p.startsWith("/api/")) return api(request, ctx);
   return bad(404, "Not found.");
@@ -142,7 +135,7 @@ export default {
       ip: request.headers.get("cf-connecting-ip") || "unknown",
     };
     try {
-      const isApp = p.startsWith("/api/") || p === "/claim" || p === "/webhooks/stripe" || p === "/healthz";
+      const isApp = p.startsWith("/api/") || p === "/claim" || p === "/healthz";
       if (!isApp) return withSecurity(await env.ASSETS.fetch(request), cfg);
       return withSecurity(await route(request, ctx), cfg);
     } catch (e) {

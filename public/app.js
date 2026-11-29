@@ -34,7 +34,7 @@
   }
 
   /* ---------- state ---------- */
-  var state = { user: null, free: null, packs: [], freeUses: 5, chain: "sol", result: null, scanning: false };
+  var state = { user: null, free: null, freeUses: 2, chain: "sol", result: null, scanning: false };
 
   function loadMe() {
     return api("me").then(function (r) {
@@ -212,28 +212,11 @@
     var f = state.free, cool = f && f.nextAt && f.nextAt > Date.now();
     var html = '<li class="plan free"><div><div class="pn">' + state.freeUses + ' free uses</div><div class="pe">Quick task</div></div><span class="pill gold">Free</span>' +
       '<button class="buy gold" id="freeBtn" type="button"' + (cool ? " disabled" : "") + ">" + (cool ? "In " + esc(untilText(f.nextAt - Date.now())) : "Get free") + "</button></li>";
-    state.packs.forEach(function (p, i) {
-      var price = p.pence / 100, each = Math.round(p.pence / p.uses * 10) / 10, save = Math.round((1 - p.pence / (p.uses * 30)) * 100);
-      html += '<li class="plan"><div><div class="pn">' + p.uses + (p.uses === 1 ? " use" : " uses") + '</div><div class="pe">' + each + "p each</div></div>" +
-        (save > 0 ? '<span class="pill good">Save ' + save + "%</span>" : "<span></span>") +
-        '<button class="buy" type="button" data-i="' + i + '" aria-label="Buy ' + p.uses + (p.uses === 1 ? " use" : " uses") + " for £" + price.toFixed(2) + '">£' + price.toFixed(2) + "</button></li>";
-    });
     $("plans").innerHTML = html;
   }
 
   $("plans").addEventListener("click", function (e) {
     if (e.target.closest("#freeBtn")) return startFree();
-    var b = e.target.closest(".buy[data-i]"); if (!b) return;
-    var p = state.packs[+b.getAttribute("data-i")];
-    requireUser(function () {
-      b.disabled = true;
-      api("checkout", { uses: p.uses }).then(function (r) {
-        b.disabled = false;
-        if (!r.ok || !/^https:\/\//.test(r.data.url || "")) return toast(r.data.error || "Could not start checkout.");
-        try { sessionStorage.setItem("pbc-uses-before", String(state.user.uses)); } catch (x) {}
-        location.href = r.data.url;
-      });
-    });
   });
 
   function startFree() {
@@ -328,8 +311,8 @@
   }
 
   function outOfUses() {
-    openSheet('<div class="bolt">' + BOLT + '</div><h2 id="sheetTitle">You are out of uses</h2><p>Each scan costs 1 use. Buy more to keep scanning.</p>' +
-      '<button class="btn" id="sGet" type="button">Get more uses</button><button class="btn secondary" id="sClose" type="button">Not now</button>');
+    openSheet('<div class="bolt">' + BOLT + '</div><h2 id="sheetTitle">You are out of uses</h2><p>Each scan costs 1 use. Get free uses to keep scanning.</p>' +
+      '<button class="btn" id="sGet" type="button">Get free uses</button><button class="btn secondary" id="sClose" type="button">Not now</button>');
     $("sGet").addEventListener("click", function () { closeSheet(); gotoUses(); });
     $("sClose").addEventListener("click", closeSheet);
   }
@@ -383,7 +366,7 @@
     try { navigator.clipboard.writeText(txt).then(function () { done(true); }, function () { done(false); }); } catch (e) { done(false); }
   });
 
-  /* ---------- returning from Stripe or LootLabs ---------- */
+  /* ---------- returning from LootLabs ---------- */
   var FREE_MSG = {
     ok: "Free uses added.",
     login: "Sign in first, then press Get free again.",
@@ -394,24 +377,13 @@
   };
   function handleReturn() {
     var q = new URLSearchParams(location.search);
-    if (!q.has("free") && !q.has("paid")) return;
-    var free = q.get("free"), paid = q.get("paid");
+    if (!q.has("free")) return;
+    var free = q.get("free");
     history.replaceState(null, "", location.pathname + (location.hash || ""));
-    if (free) { toast(FREE_MSG[free] || "Done."); if (free === "ok") gotoUses(); }
-    if (paid) {
-      var before = NaN; try { before = Number(sessionStorage.getItem("pbc-uses-before")); } catch (e) {}
-      var tries = 0; gotoUses(); toast("Payment received. Adding your uses…");
-      var t = setInterval(function () {
-        tries++;
-        loadMe().then(function () {
-          if (state.user && (Number.isNaN(before) ? tries > 1 : state.user.uses > before)) { clearInterval(t); toast("Uses added."); }
-          else if (tries >= 15) { clearInterval(t); toast("Still processing. Your uses will appear shortly."); }
-        });
-      }, 2000);
-    }
+    toast(FREE_MSG[free] || "Done."); if (free === "ok") gotoUses();
   }
 
   /* ---------- boot ---------- */
   showView(); renderHeader();
-  api("config").then(function (r) { if (r.ok) { state.packs = r.data.packs; state.freeUses = r.data.freeUses; } return loadMe(); }).then(handleReturn);
+  api("config").then(function (r) { if (r.ok) state.freeUses = r.data.freeUses; return loadMe(); }).then(handleReturn);
 })();

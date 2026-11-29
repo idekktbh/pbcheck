@@ -2,7 +2,6 @@
 # Secrets (never put these here): run
 #   npx wrangler secret put SERVER_SECRET
 #   npx wrangler secret put RESEND_API_KEY
-#   npx wrangler secret put STRIPE_WEBHOOK_SECRET
 
 name = "pre-buy-check"
 main = "src/worker.js"
@@ -26,21 +25,11 @@ BASE_URL = "https://pre-buy-check.YOUR-SUBDOMAIN.workers.dev"
 MAIL_FROM = "Pre-Buy Check <no-reply@yourdomain.com>"
 
 SIGNUP_BONUS_USES = "5"
-FREE_USES = "5"
+FREE_USES = "2"
 FREE_COOLDOWN_HOURS = "24"
 FREE_MIN_SECONDS = "20"
 # LootLabs destination must be https://YOUR-DOMAIN/claim
 LOOTLABS_URL = ""
-
-# Stripe Payment Links, one per pack, in GBP. Paste the URLs and plink_ ids once created.
-STRIPE_LINK_1 = ""
-STRIPE_LINK_15 = ""
-STRIPE_LINK_40 = ""
-STRIPE_LINK_100 = ""
-STRIPE_PLINK_1 = ""
-STRIPE_PLINK_15 = ""
-STRIPE_PLINK_40 = ""
-STRIPE_PLINK_100 = ""
 
 # Password hashing cost. Raising it makes sign-in slower but safer. Existing passwords keep working.
 PBKDF2_ITERATIONS = "100000"

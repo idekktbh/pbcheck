@@ -4,12 +4,10 @@ import crypto from "node:crypto";
 import worker from "../src/worker.js";
 import { createMailer } from "../src/mail.js";
 import { ScanError } from "../src/providers.js";
-import { verifyStripeSignature } from "../src/billing.js";
 import { makeD1 } from "./d1-shim.js";
 
 const ORIGIN = "https://pbc.test";
 const SOL = "9fQvTnW3bXk7LpYd2RsHcA5eJm8UzG4oNiVt6KxEw1Pq";
-const WHSEC = "whsec_test_secret";
 
 let mode = "ok";
 const providers = {
@@ -34,9 +32,6 @@ function makeEnv(extra = {}) {
     FREE_MIN_SECONDS: "0",
     FREE_COOLDOWN_HOURS: "24",
     LOOTLABS_URL: "https://loot.example/abc",
-    STRIPE_WEBHOOK_SECRET: WHSEC,
-    STRIPE_LINK_15: "https://buy.stripe.example/test_15",
-    STRIPE_PLINK_15: "plink_15",
     MAILER: createMailer({ mailDriver: "memory", isProd: false, resendKey: "" }),
     PROVIDERS: providers,
     ...extra,
@@ -218,77 +213,6 @@ test("cross-site POSTs are blocked", async () => {
   assert.equal(r.status, 403);
 });
 
-test("checkout link carries the user id and needs a set-up pack", async () => {
-  const env = makeEnv();
-  const b = browser(env);
-  await signUp(env, b);
-  const ok = await b.post("/api/checkout", { uses: 15 });
-  assert.equal(ok.status, 200);
-  const u = new URL(ok.data.url);
-  assert.equal(u.origin + u.pathname, "https://buy.stripe.example/test_15");
-  assert.ok(u.searchParams.get("client_reference_id"));
-  assert.ok(u.searchParams.get("prefilled_email"));
-  assert.equal((await b.post("/api/checkout", { uses: 40 })).status, 503);
-  assert.equal((await b.post("/api/checkout", { uses: 7 })).status, 400);
-  assert.equal((await browser(env).post("/api/checkout", { uses: 15 })).status, 401);
-});
-
-function stripeEvent(overrides = {}, type = "checkout.session.completed") {
-  return { id: "evt_" + crypto.randomUUID(), type, data: { object: { id: "cs_" + crypto.randomUUID(), payment_status: "paid", currency: "gbp", amount_total: 299, amount_subtotal: 299, payment_link: "plink_15", client_reference_id: null, ...overrides } } };
-}
-function sign(raw, secret = WHSEC, t = Math.floor(Date.now() / 1000)) {
-  return `t=${t},v1=${crypto.createHmac("sha256", secret).update(`${t}.${raw}`).digest("hex")}`;
-}
-const hook = (env, raw, sig) => worker.fetch(new Request(ORIGIN + "/webhooks/stripe", { method: "POST", headers: { "Stripe-Signature": sig }, body: raw }), env);
-
-test("stripe webhook: signed payment credits the pack exactly once", async () => {
-  const env = makeEnv();
-  const b = browser(env);
-  const { email } = await signUp(env, b);
-  const userId = userRow(env, email).id;
-  const raw = JSON.stringify(stripeEvent({ client_reference_id: userId }));
-  assert.equal((await hook(env, raw, sign(raw))).status, 200);
-  assert.equal((await b.get("/api/me")).data.user.uses, 5 + 15);
-  assert.equal((await hook(env, raw, sign(raw))).status, 200); // Stripe retries
-  assert.equal((await b.get("/api/me")).data.user.uses, 5 + 15);
-  assert.equal(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM ledger WHERE reason = 'purchase'").get().n, 1);
-});
-
-test("stripe webhook: bad or stale signatures and unpaid sessions credit nothing", async () => {
-  const env = makeEnv();
-  const b = browser(env);
-  const { email } = await signUp(env, b);
-  const userId = userRow(env, email).id;
-  const raw = JSON.stringify(stripeEvent({ client_reference_id: userId }));
-  assert.equal((await hook(env, raw, sign(raw, "whsec_wrong"))).status, 400);
-  assert.equal((await hook(env, raw, sign(raw, WHSEC, Math.floor(Date.now() / 1000) - 3600))).status, 400);
-  assert.equal((await hook(env, raw + " ", sign(raw))).status, 400);
-  const unpaid = JSON.stringify(stripeEvent({ client_reference_id: userId, payment_status: "unpaid" }));
-  assert.equal((await hook(env, unpaid, sign(unpaid))).status, 200);
-  assert.equal((await b.get("/api/me")).data.user.uses, 5);
-});
-
-test("stripe webhook: an unknown pack is recorded for review, not guessed", async () => {
-  const env = makeEnv();
-  const b = browser(env);
-  const { email } = await signUp(env, b);
-  const userId = userRow(env, email).id;
-  const ev = stripeEvent({ client_reference_id: userId, payment_link: "plink_other", amount_total: 1234, amount_subtotal: 1234 });
-  const raw = JSON.stringify(ev);
-  assert.equal((await hook(env, raw, sign(raw))).status, 200);
-  assert.equal(env.DB.raw.prepare("SELECT status FROM payments WHERE session_id = ?").get(ev.data.object.id).status, "unmatched_pack");
-  assert.equal((await b.get("/api/me")).data.user.uses, 5);
-});
-
-test("stripe signature accepts any matching v1 value and rejects the rest", async () => {
-  const raw = "{}";
-  const t = Math.floor(Date.now() / 1000);
-  const good = crypto.createHmac("sha256", WHSEC).update(`${t}.${raw}`).digest("hex");
-  assert.equal(await verifyStripeSignature(raw, `t=${t},v1=deadbeef,v1=${good}`, WHSEC), true);
-  assert.equal(await verifyStripeSignature(raw, `t=${t},v1=deadbeef`, WHSEC), false);
-  assert.equal(await verifyStripeSignature(raw, "", WHSEC), false);
-});
-
 test("free uses: start, return, credited once, then on cooldown", async () => {
   const env = makeEnv();
   const b = browser(env);
@@ -298,7 +222,7 @@ test("free uses: start, return, credited once, then on cooldown", async () => {
   assert.equal(s.status, 200);
   assert.equal(s.data.url, "https://loot.example/abc");
   assert.match((await b.get("/claim")).location, /\?free=ok$/);
-  assert.equal((await b.get("/api/me")).data.user.uses, 10);
+  assert.equal((await b.get("/api/me")).data.user.uses, 7); // 5 sign-up + 2 free
   assert.match((await b.get("/claim")).location, /\?free=none$/);
   const again = await b.post("/api/free/start");
   assert.equal(again.status, 429);
@@ -328,7 +252,5 @@ test("public pages, headers and config", async () => {
   assert.match(home.headers.get("content-security-policy"), /script-src 'self'/);
   assert.equal(home.headers.get("x-content-type-options"), "nosniff");
   const c = await (await worker.fetch(new Request(ORIGIN + "/api/config"), env)).json();
-  assert.deepEqual(c.packs.map((p) => [p.uses, p.pence]), [[1, 30], [15, 299], [40, 500], [100, 1000]]);
-  assert.deepEqual(c.packs.map((p) => p.available), [false, true, false, false]);
   assert.equal(c.chains.length, 4);
 });
